@@ -1,13 +1,11 @@
 package com.bettercontent.spiritcommerce;
 
 import com.bettercontent.spiritcommerce.config.EconomyConfig;
-import com.bettercontent.spiritcommerce.registry.SpiritProfessions;
 import com.bettercontent.spiritcommerce.registry.CurrencyItems;
 import com.bettercontent.spiritcommerce.spirit.SpiritAcquisition;
 import com.bettercontent.spiritcommerce.spirit.SpiritPouchAccess;
 import com.bettercontent.spiritcommerce.spirit.SpiritPouchGameTests;
 import com.bettercontent.spiritcommerce.spirit.EconomySpiritTypes;
-import com.bettercontent.spiritcommerce.trader.ProfessionBehaviors;
 import com.bettercontent.spiritcommerce.trader.AuthoredTradeSignals;
 import com.bettercontent.spiritcommerce.trader.VillagerCatalogue;
 import com.bettercontent.spiritcommerce.trader.WanderingTraderGameTests;
@@ -34,14 +32,12 @@ public final class BetterSpiritCommerce {
         LocalMarketNetwork.register();
         com.bettercontent.spiritcommerce.trader.SpiritCampfires.register(modBus);
         TraderCampRegistries.register(modBus);
-        SpiritProfessions.register(modBus);
         EconomySpiritTypes.initialize();
         CurrencyItems.register(modBus);
         MinecraftForge.EVENT_BUS.register(WanderingTraderVisits.class);
         MinecraftForge.EVENT_BUS.register(WanderingTraderCatalogue.class);
         MinecraftForge.EVENT_BUS.register(VillagerCatalogue.class);
         MinecraftForge.EVENT_BUS.register(SpiritAcquisition.class);
-        MinecraftForge.EVENT_BUS.register(ProfessionBehaviors.class);
         MinecraftForge.EVENT_BUS.register(AuthoredTradeSignals.class);
         MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> {
             SpiritPouchAccess.register(event.getDispatcher());

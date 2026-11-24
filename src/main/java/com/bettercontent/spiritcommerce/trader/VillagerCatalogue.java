@@ -2,7 +2,6 @@ package com.bettercontent.spiritcommerce.trader;
 
 import com.bettercontent.spiritcommerce.api.RenewableAcquisitionPolicy;
 import com.bettercontent.spiritcommerce.config.EconomyPolicy;
-import com.bettercontent.spiritcommerce.registry.SpiritProfessions;
 import com.bettercontent.spiritcommerce.registry.CurrencyItems;
 import com.bettercontent.spiritcommerce.spirit.CurrencyIdentity;
 import com.bettercontent.spiritcommerce.spirit.SpiritKind;
@@ -13,6 +12,7 @@ import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.server.level.ServerLevel;
@@ -26,13 +26,34 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Authored spirit offers for the five specialist villager professions. */
+/** Authored spirit offers for five vanilla professions; vanilla still owns their job sites. */
 public final class VillagerCatalogue {
     private VillagerCatalogue() {}
 
+    static VillagerProfession profession(final SpiritKind kind) {
+        return switch (kind) {
+            case POWER -> VillagerProfession.ARMORER;
+            case MOTION -> VillagerProfession.CARTOGRAPHER;
+            case ENDURANCE -> VillagerProfession.FISHERMAN;
+            case RENEWAL -> VillagerProfession.CLERIC;
+            case CONTROL -> VillagerProfession.WEAPONSMITH;
+        };
+    }
+
+    public static SpiritKind kindOf(final VillagerProfession profession) {
+        for (SpiritKind kind : SpiritKind.values()) {
+            if (profession(kind) == profession) return kind;
+        }
+        return null;
+    }
+
+    static String professionId(final SpiritKind kind) {
+        return ForgeRegistries.VILLAGER_PROFESSIONS.getKey(profession(kind)).toString();
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void register(final VillagerTradesEvent event) {
-        SpiritKind kind = SpiritProfessions.kindOf(event.getType());
+        SpiritKind kind = kindOf(event.getType());
         if (!replaceListings(kind, event.getTrades())) return;
         // Vanilla rolls only two listings per level and does not retry a null
         // offer. Do not let absent optional items or denied NPC outputs consume
@@ -60,7 +81,7 @@ public final class VillagerCatalogue {
     /** Makes surveyed maps available to villagers leveled before the first site was indexed. */
     public static void ensureFontOfferIfAvailable(final Villager villager, final MerchantOffers offers) {
         if (villager.getVillagerData().getLevel() < 2 || !(villager.level() instanceof ServerLevel level)) return;
-        SpiritKind kind = SpiritProfessions.kindOf(villager.getVillagerData().getProfession());
+        SpiritKind kind = kindOf(villager.getVillagerData().getProfession());
         if (kind == null) return;
         var allowed = FontTradeAffinity.destinations(kind);
         DimensionalFontMapTrades.setSellerDefinitionIds(villager.getPersistentData(), allowed);

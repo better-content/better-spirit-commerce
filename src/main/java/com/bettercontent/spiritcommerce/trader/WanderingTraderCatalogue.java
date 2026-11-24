@@ -4,7 +4,6 @@ import com.bettercontent.spiritcommerce.api.RenewableAcquisitionPolicy;
 import com.bettercontent.spiritcommerce.config.WanderingPool;
 import com.bettercontent.spiritcommerce.config.WanderingPool.Row;
 import com.bettercontent.spiritcommerce.registry.CurrencyItems;
-import com.bettercontent.spiritcommerce.registry.SpiritProfessions;
 import com.bettercontent.spiritcommerce.spirit.SpiritKind;
 import com.bettercontent.betterdimensionfonts.trade.DimensionalFontMapTrades;
 import java.util.ArrayList;
@@ -110,7 +109,7 @@ public final class WanderingTraderCatalogue {
                                               final Item payment, final SpiritKind spirit) {
         Map<ResourceLocation, Long> spentUnits = new HashMap<>();
         List<MerchantOffer> special = new ArrayList<>();
-        String profession = SpiritProfessions.definition(spirit).profession().getId().toString();
+        String profession = VillagerCatalogue.professionId(spirit);
         Set<ResourceLocation> specialItems = new HashSet<>();
         for (MerchantOffer old : offers) {
             ResourceLocation id = ForgeRegistries.ITEMS.getKey(old.getResult().getItem());

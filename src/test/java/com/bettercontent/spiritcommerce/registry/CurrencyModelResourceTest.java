@@ -8,11 +8,10 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class CurrencyModelResourceTest {
     @Test
-    void eachOfFiveRealReagentsHasAnItemModelAndLegacyStationArtIsPreserved() throws Exception {
+    void eachOfFiveRealReagentsHasAnItemModel() throws Exception {
         Map<String, String> parents = Map.of(
                 "power_spirit", "malum:item/infernal_spirit",
                 "motion_spirit", "malum:item/aerial_spirit",
@@ -28,14 +27,5 @@ final class CurrencyModelResourceTest {
                 throw new AssertionError("Missing or unreadable model for " + item, error);
             }
         });
-
-        Path blockstate = Path.of("src/main/resources/assets/better_spirit_commerce/blockstates/tempo_metronome.json");
-        Path blockModel = Path.of("src/main/resources/assets/better_spirit_commerce/models/block/tempo_metronome.json");
-        assertTrue(Files.isRegularFile(blockstate));
-        assertTrue(Files.isRegularFile(blockModel));
-        assertEquals(
-                "better_spirit_commerce:block/tempo_metronome",
-                JsonParser.parseString(Files.readString(blockstate)).getAsJsonObject()
-                        .getAsJsonObject("variants").getAsJsonObject("").get("model").getAsString());
     }
 }

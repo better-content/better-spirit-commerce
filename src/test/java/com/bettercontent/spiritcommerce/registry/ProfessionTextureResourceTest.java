@@ -1,6 +1,6 @@
 package com.bettercontent.spiritcommerce.registry;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -18,16 +18,16 @@ class ProfessionTextureResourceTest {
     );
 
     @Test
-    void everySpiritProfessionHasVillagerAndZombieVillagerTextures() {
+    void retiredSpiritProfessionsDoNotShipCustomTextures() {
         for (String professionName : PROFESSION_NAMES) {
-            assertTextureExists("villager", professionName);
-            assertTextureExists("zombie_villager", professionName);
+            assertTextureAbsent("villager", professionName);
+            assertTextureAbsent("zombie_villager", professionName);
         }
     }
 
-    private static void assertTextureExists(final String entityType, final String professionName) {
+    private static void assertTextureAbsent(final String entityType, final String professionName) {
         final String path = "/assets/better_spirit_commerce/textures/entity/"
                 + entityType + "/profession/" + professionName + ".png";
-        assertNotNull(ProfessionTextureResourceTest.class.getResource(path), "Missing texture " + path);
+        assertNull(ProfessionTextureResourceTest.class.getResource(path), "Retired texture " + path);
     }
 }

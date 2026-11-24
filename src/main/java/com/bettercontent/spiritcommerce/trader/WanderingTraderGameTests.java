@@ -2,7 +2,6 @@ package com.bettercontent.spiritcommerce.trader;
 
 import com.bettercontent.spiritcommerce.BetterSpiritCommerce;
 import com.bettercontent.spiritcommerce.mixin.FloatingEntityAccessor;
-import com.bettercontent.spiritcommerce.registry.SpiritProfessions;
 import com.bettercontent.spiritcommerce.registry.CurrencyItems;
 import com.bettercontent.spiritcommerce.spirit.CurrencyIdentity;
 import com.bettercontent.spiritcommerce.spirit.SpiritKind;
@@ -21,14 +20,18 @@ import com.sammy.malum.registry.common.item.ItemRegistry;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.behavior.AssignProfessionFromJobSite;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.InteractionHand;
@@ -266,7 +269,7 @@ public final class WanderingTraderGameTests {
                     .findFirst().orElse(null);
             String profession = eggOffer == null ? "" : eggOffer.getResult().getOrCreateTagElement("EntityTag")
                     .getCompound("VillagerData").getString("profession");
-            String expectedProfession = SpiritProfessions.definition(theme.spirit()).profession().getId().toString();
+            String expectedProfession = VillagerCatalogue.professionId(theme.spirit());
             int core = WanderingTraderCatalogue.selectedRows(trader, theme.spirit()).size();
             if (core > 13 || offers.size() != core + 1 + fontMaps || fontMaps > 1 || eggs != 1
                     || !matchingPayment || !expectedProfession.equals(profession)) {
@@ -281,19 +284,46 @@ public final class WanderingTraderGameTests {
     }
 
     @GameTest(templateNamespace = BetterSpiritCommerce.MOD_ID, template = "empty", timeoutTicks = 100)
-    public static void spiritVillagersHaveReadableNames(final GameTestHelper helper) {
-        for (WanderingTraderTheme theme : WanderingTraderTheme.values()) {
-            Villager villager = helper.spawn(EntityType.VILLAGER, new BlockPos(2, 2, 2));
-            villager.setVillagerData(villager.getVillagerData()
-                    .setProfession(SpiritProfessions.definition(theme.spirit()).profession().get()));
-            String expectedName = SpiritProfessions.definition(theme.spirit()).fallbackName();
-            if (!expectedName.equals(villager.getName().getString())) {
-                helper.fail("Unreadable " + theme.id() + " villager name: " + villager.getName().getString());
-                return;
-            }
-            villager.discard();
+    public static void spiritVillagersAtVanillaWorkstationsHaveReadableNamesAndMatchingOffers(final GameTestHelper helper) {
+        record JobSite(net.minecraft.world.level.block.Block block, VillagerProfession profession, String name) {}
+        var stations = java.util.Map.of(
+                SpiritKind.POWER, new JobSite(Blocks.BLAST_FURNACE, VillagerProfession.ARMORER, "Armorer"),
+                SpiritKind.MOTION, new JobSite(Blocks.CARTOGRAPHY_TABLE, VillagerProfession.CARTOGRAPHER, "Cartographer"),
+                SpiritKind.ENDURANCE, new JobSite(Blocks.BARREL, VillagerProfession.FISHERMAN, "Fisherman"),
+                SpiritKind.RENEWAL, new JobSite(Blocks.BREWING_STAND, VillagerProfession.CLERIC, "Cleric"),
+                SpiritKind.CONTROL, new JobSite(Blocks.GRINDSTONE, VillagerProfession.WEAPONSMITH, "Weaponsmith"));
+        var level = helper.getLevel();
+        var pos = new BlockPos(2, 2, 2);
+        var absolute = helper.absolutePos(pos);
+        var sequence = helper.startSequence();
+        for (SpiritKind kind : SpiritKind.values()) {
+            var station = stations.get(kind);
+            sequence.thenExecute(() -> helper.setBlock(pos, station.block()));
+            sequence.thenWaitUntil(() -> helper.assertTrue(level.getPoiManager().getType(absolute)
+                    .filter(station.profession().heldJobSite()).isPresent(), "Missing vanilla job-site POI for " + kind));
+            sequence.thenExecute(() -> {
+                Villager villager = EntityType.VILLAGER.create(level);
+                helper.assertTrue(villager != null && villager.getVillagerData().getProfession() == VillagerProfession.NONE,
+                        "Expected an unemployed villager");
+                villager.moveTo(absolute.getX() + 1.5, absolute.getY(), absolute.getZ() + 0.5);
+                var job = GlobalPos.of(level.dimension(), absolute);
+                villager.getBrain().setMemory(MemoryModuleType.POTENTIAL_JOB_SITE, job);
+                helper.assertTrue(AssignProfessionFromJobSite.create().tryStart(level, villager, level.getGameTime())
+                        && villager.getVillagerData().getProfession() == station.profession()
+                        && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElseThrow().equals(job),
+                        "Vanilla did not assign the workstation and profession for " + kind);
+                helper.assertTrue(station.name().equals(villager.getName().getString()),
+                        "Incorrect vanilla villager name for " + kind + ": " + villager.getName().getString());
+                var offers = villager.getOffers();
+                helper.assertTrue(offers.size() == 2 && offers.stream().allMatch(offer ->
+                        offer.getBaseCostA().is(CurrencyItems.item(kind.currencyIdentity()).get())
+                                && offer.getCostB().isEmpty() && !offer.getResult().isEmpty()),
+                        "No matching novice spirit offers for " + kind);
+                helper.assertTrue(level.getBlockState(absolute).is(station.block()), "Vanilla workstation was changed");
+                villager.discard();
+            });
         }
-        helper.succeed();
+        sequence.thenSucceed();
     }
 
     @GameTest(templateNamespace = BetterSpiritCommerce.MOD_ID, template = "empty", timeoutTicks = 100)
@@ -301,11 +331,10 @@ public final class WanderingTraderGameTests {
         for (SpiritKind kind : SpiritKind.values()) {
             Villager villager = EntityType.VILLAGER.create(helper.getLevel());
             helper.assertTrue(villager != null, "Could not create a villager for " + kind);
-            villager.setVillagerData(villager.getVillagerData()
-                    .setProfession(SpiritProfessions.definition(kind).profession().get()));
+            var profession = VillagerCatalogue.profession(kind);
+            villager.setVillagerData(villager.getVillagerData().setProfession(profession));
             MerchantOffers offers = villager.getOffers();
-            var nativeTrades = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(
-                    SpiritProfessions.definition(kind).profession().get());
+            var nativeTrades = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(profession);
             helper.assertTrue(offers.size() == 2, "Missing registered native novice listings for " + kind
                     + ": " + offers.size() + ", registered=" + (nativeTrades == null ? "null" : nativeTrades.keySet())
                     + ", level1=" + (nativeTrades == null || nativeTrades.get(1) == null ? "null" : nativeTrades.get(1).length)
@@ -328,18 +357,34 @@ public final class WanderingTraderGameTests {
     }
 
     @GameTest(templateNamespace = BetterSpiritCommerce.MOD_ID, template = "empty", timeoutTicks = 100)
-    public static void emptySpecialistFromPreviousVersionRecoversAfterSaveAndLoad(final GameTestHelper helper) {
-        Villager villager = EntityType.VILLAGER.create(helper.getLevel());
-        villager.setVillagerData(villager.getVillagerData()
-                .setProfession(SpiritProfessions.definition(SpiritKind.RENEWAL).profession().get()));
-        villager.setOffers(new MerchantOffers());
+    public static void emptyOrEmeraldStockOnSavedClericRecoversWithoutLosingItsJob(final GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var job = GlobalPos.of(level.dimension(), pos);
+        Villager villager = EntityType.VILLAGER.create(level);
+        villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.CLERIC).setLevel(3));
+        villager.setVillagerXp(80);
+        villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, job);
         CompoundTag saved = villager.saveWithoutId(new CompoundTag());
-        helper.assertTrue(!saved.contains("Offers"), "Vanilla must not persist a wiped, empty offers list");
-        Villager restored = EntityType.VILLAGER.create(helper.getLevel());
-        restored.load(saved);
-        helper.assertTrue(restored.getOffers().size() == 2 && restored.getOffers().stream().allMatch(offer ->
-                offer.getBaseCostA().is(CurrencyItems.item(CurrencyIdentity.RENEWAL).get())),
-                "An empty saved specialist did not regenerate its native listings after restart");
+        for (boolean emeraldOnly : new boolean[] {false, true}) {
+            CompoundTag input = saved.copy();
+            input.remove("Offers");
+            if (emeraldOnly) {
+                MerchantOffers legacy = new MerchantOffers();
+                legacy.add(new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.REDSTONE), 12, 2, 0));
+                input.put("Offers", legacy.createTag());
+            }
+            Villager restored = EntityType.VILLAGER.create(level);
+            restored.load(input);
+            var offers = restored.getOffers();
+            helper.assertTrue(offers.size() >= 5 && offers.stream().allMatch(offer ->
+                    offer.getBaseCostA().is(CurrencyItems.item(CurrencyIdentity.RENEWAL).get())),
+                    "Saved cleric didn't recover unlocked Renewal trades (had emeralds: " + emeraldOnly + "): " + offers.size());
+            helper.assertTrue(restored.getVillagerData().getProfession() == VillagerProfession.CLERIC
+                            && restored.getVillagerData().getLevel() == 3 && restored.getVillagerXp() == 80
+                            && restored.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElseThrow().equals(job),
+                    "Offer recovery changed the villager's profession, level, XP or claimed job site");
+        }
         helper.succeed();
     }
 

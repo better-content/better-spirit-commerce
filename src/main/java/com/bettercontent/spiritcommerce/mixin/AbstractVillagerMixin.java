@@ -30,7 +30,7 @@ abstract class AbstractVillagerMixin {
     private void betterContentEconomy$restoreMissingStock(final CallbackInfoReturnable<MerchantOffers> callback) {
         if (offers == null && (Object) this instanceof Villager villager && villager.level() instanceof ServerLevel
                 && villager.getVillagerData().getLevel() > 1
-                && VillagerCatalogue.kindOf(villager.getVillagerData().getProfession()) != null) {
+                && VillagerCatalogue.suppliesStock(villager.getVillagerData().getProfession())) {
             // With no saved Offers, vanilla would only generate the current level's listings.
             offers = new MerchantOffers();
             betterContentEconomy$addUnlockedOffers(villager, offers);
@@ -52,7 +52,7 @@ abstract class AbstractVillagerMixin {
             VillageStarterOffer.ensurePresent(trader, offers);
         }
         if (merchant instanceof Villager villager && villager.level() instanceof ServerLevel) {
-            if (hadOffers && offers.isEmpty() && VillagerCatalogue.kindOf(villager.getVillagerData().getProfession()) != null) {
+            if (hadOffers && offers.isEmpty() && VillagerCatalogue.suppliesStock(villager.getVillagerData().getProfession())) {
                 // Loaded villagers may have only retired emerald offers. Do not seed the empty
                 // list that vanilla's updateTrades reads before filling a freshly hired novice.
                 betterContentEconomy$addUnlockedOffers(villager, offers);

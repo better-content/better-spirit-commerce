@@ -366,12 +366,14 @@ public final class WanderingTraderGameTests {
         villager.setVillagerXp(80);
         villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, job);
         CompoundTag saved = villager.saveWithoutId(new CompoundTag());
-        for (boolean emeraldOnly : new boolean[] {false, true}) {
+        for (String stock : java.util.List.of("absent", "empty", "emerald")) {
             CompoundTag input = saved.copy();
             input.remove("Offers");
-            if (emeraldOnly) {
+            if (!stock.equals("absent")) {
                 MerchantOffers legacy = new MerchantOffers();
-                legacy.add(new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.REDSTONE), 12, 2, 0));
+                if (stock.equals("emerald")) {
+                    legacy.add(new MerchantOffer(new ItemStack(Items.EMERALD), new ItemStack(Items.REDSTONE), 12, 2, 0));
+                }
                 input.put("Offers", legacy.createTag());
             }
             Villager restored = EntityType.VILLAGER.create(level);
@@ -379,7 +381,7 @@ public final class WanderingTraderGameTests {
             var offers = restored.getOffers();
             helper.assertTrue(offers.size() >= 5 && offers.stream().allMatch(offer ->
                     offer.getBaseCostA().is(CurrencyItems.item(CurrencyIdentity.RENEWAL).get())),
-                    "Saved cleric didn't recover unlocked Renewal trades (had emeralds: " + emeraldOnly + "): " + offers.size());
+                    "Saved cleric didn't recover unlocked Renewal trades (saved stock: " + stock + "): " + offers.size());
             helper.assertTrue(restored.getVillagerData().getProfession() == VillagerProfession.CLERIC
                             && restored.getVillagerData().getLevel() == 3 && restored.getVillagerXp() == 80
                             && restored.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElseThrow().equals(job),

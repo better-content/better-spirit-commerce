@@ -3,7 +3,6 @@ package com.bettercontent.spiritcommerce.trader;
 import com.bettercontent.spiritcommerce.api.RenewableAcquisitionPolicy;
 import com.bettercontent.spiritcommerce.config.EconomyPolicy;
 import com.bettercontent.spiritcommerce.registry.CurrencyItems;
-import com.bettercontent.spiritcommerce.spirit.CurrencyIdentity;
 import com.bettercontent.spiritcommerce.spirit.SpiritKind;
 import com.bettercontent.betterdimensionfonts.trade.DimensionalFontMapTrades;
 import java.util.ArrayList;
@@ -26,7 +25,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Authored spirit offers for five vanilla professions; vanilla still owns their job sites. */
+/** Five primary spirit markets plus job-specific selections for the other eight vanilla jobs. */
 public final class VillagerCatalogue {
     private VillagerCatalogue() {}
 
@@ -47,6 +46,10 @@ public final class VillagerCatalogue {
         return null;
     }
 
+    public static boolean suppliesStock(final VillagerProfession profession) {
+        return kindOf(profession) != null || VillageJobGoods.BY_JOB.containsKey(profession);
+    }
+
     static String professionId(final SpiritKind kind) {
         return ForgeRegistries.VILLAGER_PROFESSIONS.getKey(profession(kind)).toString();
     }
@@ -54,7 +57,16 @@ public final class VillagerCatalogue {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void register(final VillagerTradesEvent event) {
         SpiritKind kind = kindOf(event.getType());
-        if (!replaceListings(kind, event.getTrades())) return;
+        if (!replaceListings(kind, event.getTrades())) {
+            var goods = VillageJobGoods.BY_JOB.get(event.getType());
+            if (goods == null) return;
+            event.getTrades().clear();
+            for (SpiritKind market : SpiritKind.values()) {
+                for (var row : EconomyPolicy.villagerRows(market)) {
+                    if (goods.contains(row.result().id())) addRow(event.getTrades(), market, row);
+                }
+            }
+        }
         // Vanilla rolls only two listings per level and does not retry a null
         // offer. Do not let absent optional items or denied NPC outputs consume
         // both draws and leave a specialist unable to trade.
@@ -68,11 +80,15 @@ public final class VillagerCatalogue {
         if (kind == null) return false;
         trades.clear();
         for (EconomyPolicy.VillagerRow row : EconomyPolicy.villagerRows(kind)) {
-            trades.computeIfAbsent(row.level(), ignored -> new ArrayList<>())
-                    .add(new SpiritListing(kind, row));
+            addRow(trades, kind, row);
         }
         trades.computeIfAbsent(2, ignored -> new ArrayList<>()).add(new FontListing(kind));
         return true;
+    }
+
+    private static void addRow(Map<Integer, List<VillagerTrades.ItemListing>> trades, SpiritKind market,
+                               EconomyPolicy.VillagerRow row) {
+        trades.computeIfAbsent(row.level(), ignored -> new ArrayList<>()).add(new SpiritListing(market, row));
     }
 
     public static int rowCount() { return EconomyPolicy.villagerRowCount(); }

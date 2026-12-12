@@ -47,6 +47,7 @@ public final class BetterSpiritCommerce {
 
     private void registerGameTests(RegisterGameTestsEvent event) {
         event.register(WanderingTraderGameTests.class);
+        event.register(com.bettercontent.spiritcommerce.trader.VillageJobGameTests.class);
         event.register(com.bettercontent.spiritcommerce.trader.SpiritCampfireGameTests.class);
         event.register(com.bettercontent.spiritcommerce.trader.SpiritCollectionGameTests.class);
         event.register(com.bettercontent.spiritcommerce.trader.SpiritFairGameTests.class);
